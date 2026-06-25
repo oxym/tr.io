@@ -3,3 +3,6 @@ dist
 *.log
 .DS_Store
 .vite
+
+# full-length source track (the trimmed public/clip.mp3 is committed instead)
+alex-morgan-smooth-jazz-lounge-relaxing-evening-537465.mp3

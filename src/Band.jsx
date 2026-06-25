@@ -1,9 +1,12 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Outlines } from '@react-three/drei';
+import { features } from './audio.js';
 
 const CREAM = '#fbf8f1';
 const INK = '#1d1b18';
+
+const lerp = (a, b, t) => a + (b - a) * t;
 
 // flat fill + inverted-hull ink outline (drei Outlines)
 function Part({ color = CREAM, outline = 0.04, children, ...props }) {
@@ -59,15 +62,20 @@ function Shadow({ position, r = 1 }) {
 }
 
 function Bassist() {
+  const root = useRef();
   const sway = useRef();
   const rArm = useRef();
+  const env = useRef(0);
   useFrame((s) => {
     const t = s.clock.elapsedTime;
-    if (sway.current) sway.current.rotation.z = Math.sin(t * 1.4) * 0.05;
-    if (rArm.current) rArm.current.rotation.x = 0.9 + Math.sin(t * 2.2) * 0.12;
+    env.current = lerp(env.current, features.low, 0.25);
+    const breath = Math.sin(t * 1.3) * 0.02;
+    if (sway.current) sway.current.rotation.z = breath + Math.sin(t * 1.4) * (0.03 + features.rms * 0.06);
+    if (rArm.current) rArm.current.rotation.x = 0.9 + env.current * 0.55 + features.onset * 0.15;
+    if (root.current) root.current.position.y = env.current * 0.04;
   });
   return (
-    <group position={[-2.4, 0, 0.2]}>
+    <group ref={root} position={[-2.4, 0, 0.2]}>
       <Leg position={[-0.09, 0.3, 0]} />
       <Leg position={[0.09, 0.3, 0]} />
       <group ref={sway}>
@@ -108,10 +116,26 @@ function Bassist() {
 function Drummer() {
   const lArm = useRef();
   const rArm = useRef();
-  useFrame((s) => {
-    const t = s.clock.elapsedTime;
-    if (lArm.current) lArm.current.rotation.x = -0.4 + Math.sin(t * 6.0) * 0.25;
-    if (rArm.current) rArm.current.rotation.x = -0.4 + Math.sin(t * 6.0 + 1.2) * 0.25;
+  const cymL = useRef();
+  const cymR = useRef();
+  const hitL = useRef(0);
+  const hitR = useRef(0);
+  const which = useRef(false);
+  const lastOnset = useRef(0);
+  useFrame((_, dt) => {
+    // alternate hands on each onset rising edge
+    if (features.onset > 0.6 && lastOnset.current <= 0.6) {
+      which.current = !which.current;
+      if (which.current) hitR.current = 1;
+      else hitL.current = 1;
+    }
+    lastOnset.current = features.onset;
+    hitL.current = Math.max(0, hitL.current - dt * 6);
+    hitR.current = Math.max(0, hitR.current - dt * 6);
+    if (lArm.current) lArm.current.rotation.x = -0.4 - hitL.current * 0.9 - features.mid * 0.15;
+    if (rArm.current) rArm.current.rotation.x = -0.4 - hitR.current * 0.9 - features.mid * 0.15;
+    if (cymL.current) cymL.current.rotation.x = features.high * 0.4;
+    if (cymR.current) cymR.current.rotation.x = features.high * 0.3;
   });
   return (
     <group position={[0, 0, -0.4]}>
@@ -134,12 +158,16 @@ function Drummer() {
       <Part position={[0.1, 0.95, 0.5]} color="#f2efe6">
         <cylinderGeometry args={[0.17, 0.17, 0.16, 16]} />
       </Part>
-      <Part position={[-0.7, 1.25, 0.35]} rotation={[0, 0, 0.12]} color="#e8b84a">
-        <cylinderGeometry args={[0.32, 0.32, 0.015, 20]} />
-      </Part>
-      <Part position={[0.7, 1.15, 0.35]} rotation={[0, 0, -0.12]} color="#e8b84a">
-        <cylinderGeometry args={[0.32, 0.32, 0.015, 20]} />
-      </Part>
+      <group ref={cymL} position={[-0.7, 1.25, 0.35]}>
+        <Part rotation={[0, 0, 0.12]} color="#e8b84a">
+          <cylinderGeometry args={[0.32, 0.32, 0.015, 20]} />
+        </Part>
+      </group>
+      <group ref={cymR} position={[0.7, 1.15, 0.35]}>
+        <Part rotation={[0, 0, -0.12]} color="#e8b84a">
+          <cylinderGeometry args={[0.32, 0.32, 0.015, 20]} />
+        </Part>
+      </group>
       {/* arms with sticks */}
       <group ref={lArm} position={[-0.15, 1.14, 0.1]}>
         <Part position={[0, -0.23, 0]}>
@@ -162,15 +190,23 @@ function Drummer() {
 }
 
 function Trumpeter() {
+  const root = useRef();
   const sway = useRef();
   const trumpet = useRef();
+  const env = useRef(0);
   useFrame((s) => {
     const t = s.clock.elapsedTime;
-    if (sway.current) sway.current.rotation.z = -Math.sin(t * 1.6) * 0.05;
-    if (trumpet.current) trumpet.current.rotation.z = 0.5 - Math.abs(Math.sin(t * 3.0)) * 0.08;
+    env.current = lerp(env.current, Math.max(features.high, features.centroid * 0.7), 0.2);
+    const breath = Math.sin(t * 1.1) * 0.02;
+    if (sway.current) sway.current.rotation.z = breath - Math.sin(t * 1.6) * (0.03 + features.rms * 0.05);
+    if (trumpet.current) {
+      trumpet.current.rotation.z = 0.5 - env.current * 0.14;
+      trumpet.current.position.y = 1.28 + env.current * 0.04;
+    }
+    if (root.current) root.current.position.y = Math.abs(Math.sin(t * 1.6)) * features.rms * 0.05;
   });
   return (
-    <group position={[2.4, 0, 0.2]} rotation={[0, -0.15, 0]}>
+    <group ref={root} position={[2.4, 0, 0.2]} rotation={[0, -0.15, 0]}>
       <Leg position={[-0.09, 0.3, 0]} />
       <Leg position={[0.09, 0.3, 0]} />
       <group ref={sway}>

@@ -1,8 +1,9 @@
 import { useState, useRef } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, useFrame } from '@react-three/fiber';
 import { KeyboardControls, PointerLockControls, useKeyboardControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { Band } from './Band.jsx';
+import { startAudio, tickAudio } from './audio.js';
 
 const PAPER = '#f3ede0';
 
@@ -47,6 +48,11 @@ function Player() {
   return null;
 }
 
+function Conductor() {
+  useFrame((_, dt) => tickAudio(dt));
+  return null;
+}
+
 export default function App() {
   const [locked, setLocked] = useState(false);
 
@@ -58,9 +64,13 @@ export default function App() {
           <fog attach="fog" args={[PAPER, 14, 30]} />
           <Band />
           <Player />
+          <Conductor />
           <PointerLockControls
             selector="#overlay"
-            onLock={() => setLocked(true)}
+            onLock={() => {
+              setLocked(true);
+              startAudio('/clip.mp3');
+            }}
             onUnlock={() => setLocked(false)}
           />
         </Canvas>
@@ -70,8 +80,8 @@ export default function App() {
         <div className="card">
           <h1>line-band</h1>
           <p>
-            A 3-piece line-art band, watched live. Walk in, get any angle, and see if the
-            hand-drawn look holds up while you move.
+            A 3-piece line-art band playing a smooth-jazz set, live. Walk in, get any angle,
+            and watch them move to the music.
           </p>
           <div className="keys">
             <p>
@@ -82,7 +92,7 @@ export default function App() {
         </div>
       </div>
 
-      <div id="hud">{locked ? '● walk around  ·  WASD move · mouse look · Esc to release' : ''}</div>
+      <div id="hud">{locked ? '● live set  ·  WASD move · mouse look · Esc to release' : ''}</div>
     </>
   );
 }
